@@ -40,6 +40,20 @@ on:
           suite by that name - a missing suite is a failure, not a skip.
         type: string
         default: ''
+      magento-version:
+        description: >-
+          magento/project-community-edition version the compile job installs
+          the module into. Keep it at the version production runs.
+        type: string
+        default: '2.4.8-p5'
+      compile-extra-packages:
+        description: >-
+          Space-separated extra requires for the compile job (name or
+          name:constraint). Use it for the third-party module a bundled
+          connector extends (e.g. a module that only suggests it), so the
+          connector is compiled against the real classes.
+        type: string
+        default: ''
     secrets:
       MAGENTO_PUBLIC_KEY:
         description: >-
@@ -357,3 +371,30 @@ jobs:
           fi
 
           "$PHPUNIT" "${args[@]}"
+
+  # Unit tests never load most blocks, controllers or plugins, and they
+  # resolve the module's dependencies on their own. A deploy does both: it
+  # installs the module next to all of Magento, then setup:di:compile loads
+  # every class. This job does the same against the production module set
+  # (see .github/actions/magento-compile/replace.json), so a version conflict
+  # or an incompatible method override fails the PR instead of the deploy.
+  compile:
+    name: Magento compile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ inputs.tools-php-version }}
+          extensions: ${{ inputs.php-extensions }}
+          coverage: none
+          tools: composer:v2
+
+      - uses: magenxcommerce/workflows/.github/actions/magento-compile@main
+        with:
+          magento-version: ${{ inputs.magento-version }}
+          extra-packages: ${{ inputs.compile-extra-packages }}
+          magento-public-key: ${{ secrets.MAGENTO_PUBLIC_KEY }}
+          magento-private-key: ${{ secrets.MAGENTO_PRIVATE_KEY }}
+          modules-token: ${{ secrets.MAGENX_MODULES_TOKEN }}

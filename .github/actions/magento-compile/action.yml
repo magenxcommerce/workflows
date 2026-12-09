@@ -1,0 +1,77 @@
+name: Magento compile
+description: >-
+  Installs a module into a minimal Magento project (the production "replace"
+  set) and runs setup:di:compile. Catches what unit tests do not: composer
+  conflicts with Magento's own requirements, and classes that cannot load
+  (incompatible method overrides, missing parents, broken di.xml).
+  Expects PHP and composer on the PATH (shivammathur/setup-php).
+
+inputs:
+  module-path:
+    description: 'Module checkout to install.'
+    default: '.'
+  magento-version:
+    description: 'magento/project-community-edition version to compile against.'
+    default: '2.4.8-p5'
+  extra-packages:
+    description: >-
+      Space-separated extra requires (name or name:constraint), e.g. the
+      third-party module a bundled connector extends. Its classes are then
+      compiled too; without it such a connector is compiled against nothing.
+    default: ''
+  repository-url:
+    description: 'Composer repository holding the magento/* packages.'
+    default: 'https://repo.magento.com/'
+  magento-public-key:
+    description: 'Marketplace access key (public half). Required for repo.magento.com.'
+    default: ''
+  magento-private-key:
+    description: 'Marketplace access key (private half). Required for repo.magento.com.'
+    default: ''
+  modules-token:
+    description: >-
+      GitHub token with read access to the private magenxcommerce/module-*
+      repositories; needed when the module requires a sibling module.
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    # Keyed on the Magento version and the replace set: both decide which
+    # packages land in the cache, and neither changes often.
+    - name: Cache composer downloads
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/composer/files
+        key: magento-compile-${{ runner.os }}-${{ inputs.magento-version }}-${{ hashFiles(format('{0}/replace.json', github.action_path)) }}
+        restore-keys: magento-compile-${{ runner.os }}-${{ inputs.magento-version }}-
+
+    - name: Compile
+      shell: bash
+      env:
+        MODULE_PATH: ${{ inputs.module-path }}
+        MAGENTO_VERSION: ${{ inputs.magento-version }}
+        REPOSITORY_URL: ${{ inputs.repository-url }}
+        EXTRA_PACKAGES: ${{ inputs.extra-packages }}
+        PROJECT_DIR: ${{ runner.temp }}/magento-compile
+        REPLACE_FILE: ${{ github.action_path }}/replace.json
+        MAGENTO_PUBLIC_KEY: ${{ inputs.magento-public-key }}
+        MAGENTO_PRIVATE_KEY: ${{ inputs.magento-private-key }}
+        MAGENX_MODULES_TOKEN: ${{ inputs.modules-token }}
+      run: |
+        # COMPOSER_AUTH keeps the credentials in the masked process
+        # environment instead of an auth.json a later step could pick up.
+        auth='{}'
+        if [ -n "$MAGENTO_PUBLIC_KEY" ] && [ -n "$MAGENTO_PRIVATE_KEY" ]; then
+          auth="$(jq -c --arg user "$MAGENTO_PUBLIC_KEY" --arg pass "$MAGENTO_PRIVATE_KEY" \
+            '. + {"http-basic":{"repo.magento.com":{"username":$user,"password":$pass}}}' <<< "$auth")"
+        elif [ "$REPOSITORY_URL" = "https://repo.magento.com/" ]; then
+          echo "::error::repo.magento.com needs MAGENTO_PUBLIC_KEY and MAGENTO_PRIVATE_KEY"
+          exit 1
+        fi
+        if [ -n "$MAGENX_MODULES_TOKEN" ]; then
+          auth="$(jq -c --arg token "$MAGENX_MODULES_TOKEN" \
+            '. + {"github-oauth":{"github.com":$token}}' <<< "$auth")"
+        fi
+        export COMPOSER_AUTH="$auth"
+        bash "$GITHUB_ACTION_PATH/compile.sh"
