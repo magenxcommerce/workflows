@@ -241,6 +241,18 @@ jobs:
             auth="$(jq -c --arg token "$MAGENX_MODULES_TOKEN" \
               '. + {"github-oauth":{"github.com":$token}}' <<< "$auth")"
             echo "GitHub token for private sibling modules configured"
+
+            # magenxcommerce/module-x lives at github.com/magenxcommerce/module-x.
+            # A module does not declare where its siblings come from (that is
+            # the root project's job), so add them as the compile job does.
+            while read -r sibling; do
+              if ! jq -e --arg url "https://github.com/$sibling.git" \
+                '[(.repositories // []) | .[] | .url?] | index($url)' \
+                composer.json >/dev/null; then
+                composer config "repositories.${sibling#*/}" vcs "https://github.com/$sibling.git"
+                echo "Sibling module $sibling from github.com/$sibling"
+              fi
+            done < <(jq -r '(.require // {}) + (.["require-dev"] // {}) | keys[] | select(startswith("magenxcommerce/"))' composer.json)
           fi
 
           authenticated=0
