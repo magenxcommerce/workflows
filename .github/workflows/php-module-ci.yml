@@ -40,6 +40,13 @@ on:
           suite by that name - a missing suite is a failure, not a skip.
         type: string
         default: ''
+      phpunit-install-dependencies:
+        description: >-
+          Run composer install before the unit tests. Set false for a module
+          whose suite brings its own Magento stand-ins and runs only without
+          vendor/. The Magento compile job still uses the Marketplace keys.
+        type: boolean
+        default: true
       magento-version:
         description: >-
           magento/project-community-edition version the compile job installs
@@ -222,7 +229,7 @@ jobs:
       # whatever the fallback autoloader happens to find. Without them it stays
       # best effort, so modules whose tests need no dependencies still run.
       - name: Install module dependencies
-        if: steps.detect.outputs.run == 'true' && hashFiles('composer.json') != ''
+        if: steps.detect.outputs.run == 'true' && hashFiles('composer.json') != '' && inputs.phpunit-install-dependencies
         env:
           MAGENTO_PUBLIC_KEY: ${{ secrets.MAGENTO_PUBLIC_KEY }}
           MAGENTO_PRIVATE_KEY: ${{ secrets.MAGENTO_PRIVATE_KEY }}
