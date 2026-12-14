@@ -1,0 +1,4 @@
+{
+    "PKSA-v91r-5yvq-6fb3": "web-token/jwt-framework: no 3.x fix; Magento uses compact JWS HS256",
+    "PKSA-nw7t-jkd4-nbqj": "web-token/jwt-framework: no 3.x fix; mitigated by ext-gmp"
+}

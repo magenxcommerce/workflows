@@ -13,6 +13,8 @@
 #   EXTRA_PACKAGES     space-separated extra requires, e.g. packages the module
 #                      only suggests but whose connector code it ships
 #   REPLACE_FILE       JSON object merged into the project's "replace"
+#   ADVISORIES_FILE    JSON object (advisory ID => reason) merged into
+#                      config.policy.advisories.ignore-id
 #   COMPOSER_AUTH      credentials, kept in the environment (never auth.json)
 #   MAGENX_MODULES_TOKEN  optional; read access to private magenxcommerce/* repos
 set -euo pipefail
@@ -44,6 +46,13 @@ fi
 # Same trimmed module set as production: the replaced packages are never
 # installed, so a module that silently depends on one fails here too.
 jq --slurpfile replace "$REPLACE_FILE" '.replace = ((.replace // {}) + $replace[0])' \
+  composer.json > composer.json.tmp && mv composer.json.tmp composer.json
+
+# Same advisory exceptions as production. Composer refuses every version of a
+# package with an open advisory, and Magento requires some that have no fixed
+# release in the range it allows (web-token/jwt-framework ^3.4).
+jq --slurpfile ignore "$ADVISORIES_FILE" \
+  '.config.policy.advisories["ignore-id"] = ((.config.policy.advisories["ignore-id"] // {}) + $ignore[0])' \
   composer.json > composer.json.tmp && mv composer.json.tmp composer.json
 
 # The module under test comes from the checkout. A path repository with a
