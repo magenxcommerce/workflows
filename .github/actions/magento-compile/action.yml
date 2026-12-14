@@ -55,6 +55,7 @@ runs:
         EXTRA_PACKAGES: ${{ inputs.extra-packages }}
         PROJECT_DIR: ${{ runner.temp }}/magento-compile
         REPLACE_FILE: ${{ github.action_path }}/replace.json
+        ADVISORIES_FILE: ${{ github.action_path }}/advisories.json
         MAGENTO_PUBLIC_KEY: ${{ inputs.magento-public-key }}
         MAGENTO_PRIVATE_KEY: ${{ inputs.magento-private-key }}
         MAGENX_MODULES_TOKEN: ${{ inputs.modules-token }}
